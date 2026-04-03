@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+{% block content %}
+  <div style="display:flex; gap:16px; flex-wrap:wrap">
+    <div style="flex: 1 1 420px; min-width: 320px">
+      <div class="card">
+        <h2>Welcome, {{ user.name }}</h2>
+        <p class="muted">Track your mood and talk to a supportive AI companion.</p>
+
+        <div class="row">
+          <div>
+            <button class="btn" type="button" onclick="scrollToId('checkin')">Check in</button>
+          </div>
+          <div>
+            <button class="btn" type="button" onclick="scrollToId('chat')">Chat</button>
+          </div>
+          <div>
+            <button class="btn" type="button" onclick="loadInsights(true)">Insights</button>
+          </div>
+        </div>
+
+        <div id="insightsBox" style="margin-top:16px"></div>
+      </div>
+
+      <div class="card">
+        <h3> Mood trend (last 30 days)</h3>
+        <canvas id="moodChart" height="120"></canvas>
+        <p class="muted" style="margin-bottom:0; margin-top:8px">
+          Dots are your check-ins; missing days won't be plotted.
+        </p>
+      </div>
+
+      <div class="card">
+        <h3 id="recent">Recent check-ins</h3>
+        <div id="recentList" class="muted">Loading...</div>
+      </div>
+    </div>
+
+    <div style="flex: 1 1 420px; min-width: 320px">
+      <div class="card" id="checkin">
+        <h3>Daily check-in</h3>
+        <form id="moodForm">
+          <label>Date</label>
+          <input name="checkin_date" id="checkin_date" type="date" required />
+
+          <div class="row">
+            <div>
+              <label>Mood (1-10)</label>
+              <input name="mood" id="mood" type="number" min="1" max="10" required value="5" />
+            </div>
+            <div>
+              <label>Anxiety (1-10)</label>
+              <input name="anxiety" id="anxiety" type="number" min="1" max="10" required value="5" />
+            </div>
+            <div>
+              <label>Energy (1-10)</label>
+              <input name="energy" id="energy" type="number" min="1" max="10" required value="5" />
+            </div>
+          </div>
+
+          <label>What's on your mind today? (optional)</label>
+          <textarea name="note" id="note" maxlength="2000" rows="4" style="resize:vertical"></textarea>
+
+          <div style="margin-top:14px; display:flex; gap:12px; align-items:center">
+            <button class="btn" type="submit">Save check-in</button>
+            <span id="checkinStatus" class="muted"></span>
+          </div>
+        </form>
+      </div>
+
+      <div class="card" id="chat">
+        <h3>AI support chat</h3>
+        <p class="muted">
+          Supportive conversation only. Not medical advice or a crisis service.
+        </p>
+
+        <div id="chatBox" class="chat-box"></div>
+
+        <form id="chatForm" style="margin-top:12px">
+          <label>Your message</label>
+          <textarea id="chatInput" name="message" maxlength="6000" rows="2" required style="resize:vertical"></textarea>
+          <div style="margin-top:12px; display:flex; gap:12px; align-items:center">
+            <button class="btn" type="submit">Send</button>
+            <span id="chatStatus" class="muted"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function scrollToId(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    const moodChartEl = document.getElementById("moodChart");
+    let moodChart = null;
+
+    async function apiGet(path) {
+      const res = await fetch(path, { credentials: "same-origin" });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    async function apiPost(path, body) {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    function renderRecent(entries) {
+      const box = document.getElementById("recentList");
+      if (!entries || entries.length === 0) {
+        box.innerHTML = "No check-ins yet. Add one above.";
+        return;
+      }
+
+      const rows = entries.map((e) => {
+        return `<div style="padding:8px; border:1px solid #223154; border-radius:10px; margin-bottom:8px">
+          <div><strong>${e.checkin_date}</strong></div>
+          <div class="muted">Mood: ${e.mood} | Anxiety: ${e.anxiety} | Energy: ${e.energy}</div>
+          ${e.note ? `<div class="muted" style="margin-top:6px">${escapeHtml(e.note)}</div>` : ""}
+        </div>`;
+      }).join("");
+
+      box.innerHTML = rows;
+    }
+
+    function escapeHtml(s) {
+      return (s || "").replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    async function loadSeries() {
+      const data = await apiGet("/api/moods/series?days=30");
+      const labels = data.labels;
+
+      const datasets = [
+        { label: "Mood", data: data.mood, borderColor: "#6aa9ff", backgroundColor: "rgba(106,169,255,0.2)", tension: 0.25 },
+        { label: "Anxiety", data: data.anxiety, borderColor: "#ff7aa2", backgroundColor: "rgba(255,122,162,0.2)", tension: 0.25 },
+        { label: "Energy", data: data.energy, borderColor: "#56d4a8", backgroundColor: "rgba(86,212,168,0.2)", tension: 0.25 },
+      ];
+
+      moodChart = new Chart(moodChartEl.getContext("2d"), {
+        type: "line",
+        data: { labels: labels, datasets: datasets },
+        options: {
+          responsive: true,
+          scales: {
+            y: { suggestedMin: 1, suggestedMax: 10 }
+          },
+          plugins: {
+            legend: { labels: { color: "#e8eefc" } },
+          }
+        }
+      });
+    }
+
+    async function loadRecent() {
+      const entries = await apiGet("/api/moods/recent?limit=10");
+      renderRecent(entries);
+    }
+
+    async function loadInsights(withAi) {
+      const box = document.getElementById("insightsBox");
+      box.innerHTML = "Loading insights...";
+      try {
+        const url = `/api/insights?days=30&include_ai=${withAi ? "true" : "false"}`;
+        const data = await apiGet(url);
+
+        box.innerHTML = `
+          <div class="card" style="margin-bottom:0">
+            <div class="muted">Last 7 days</div>
+            <div style="margin-top:8px">
+              <strong>Avg mood:</strong> ${data.avg_mood_last_7_days ?? "—"} / 10
+              <br />
+              <strong>Avg anxiety:</strong> ${data.avg_anxiety_last_7_days ?? "—"} / 10
+              <br />
+              <strong>Avg energy:</strong> ${data.avg_energy_last_7_days ?? "—"} / 10
+            </div>
+            <div class="muted" style="margin-top:10px">${data.ai_summary ? "AI note:" : ""}</div>
+            ${data.ai_summary ? `<div style="margin-top:6px; white-space:pre-wrap">${escapeHtml(data.ai_summary)}</div>` : `<div class="muted" style="margin-top:6px">Tip: click "Insights" again to request an AI summary (optional).</div>`}
+          </div>
+        `;
+      } catch (e) {
+        box.innerHTML = `<div class="danger">Failed to load insights: ${escapeHtml(String(e.message || e))}</div>`;
+      }
+    }
+
+    // Check-in
+    const moodForm = document.getElementById("moodForm");
+    const statusEl = document.getElementById("checkinStatus");
+    const todayStr = new Date().toISOString().slice(0, 10);
+    document.getElementById("checkin_date").value = todayStr;
+
+    moodForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusEl.textContent = "Saving...";
+      try {
+        const body = {
+          checkin_date: document.getElementById("checkin_date").value,
+          mood: parseInt(document.getElementById("mood").value, 10),
+          anxiety: parseInt(document.getElementById("anxiety").value, 10),
+          energy: parseInt(document.getElementById("energy").value, 10),
+          note: document.getElementById("note").value || null,
+        };
+        await apiPost("/api/moods", body);
+        statusEl.textContent = "Saved!";
+        await loadSeries();
+        await loadRecent();
+        setTimeout(() => (statusEl.textContent = ""), 1200);
+      } catch (err) {
+        statusEl.textContent = "Failed";
+        alert("Could not save check-in: " + err.message);
+      }
+    });
+
+    // Chat
+    const chatBox = document.getElementById("chatBox");
+    const chatForm = document.getElementById("chatForm");
+    const chatInput = document.getElementById("chatInput");
+    const chatStatus = document.getElementById("chatStatus");
+
+    function appendMessage(role, text) {
+      const msg = document.createElement("div");
+      msg.className = "msg " + (role === "user" ? "user" : "assistant");
+      msg.innerHTML = `<div class="muted" style="font-size:12px; margin-bottom:6px">${role === "user" ? "You" : "Assistant"}</div><div style="white-space:pre-wrap">${escapeHtml(text)}</div>`;
+      chatBox.appendChild(msg);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function isCrisisText(text) {
+      return /988|samaritans|116 123|lifeline/i.test(text) || /emergency/i.test(text);
+    }
+
+    async function loadChatHistory() {
+      const stored = localStorage.getItem("chat_session_id");
+      if (!stored) return;
+      const sessionId = parseInt(stored, 10);
+
+      try {
+        const history = await apiGet(`/api/chat/history?session_id=${sessionId}`);
+        chatBox.innerHTML = "";
+        for (const m of history.messages) appendMessage(m.role, m.content);
+      } catch (e) {
+        localStorage.removeItem("chat_session_id");
+      }
+    }
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+
+      appendMessage("user", text);
+      chatInput.value = "";
+      chatStatus.textContent = "Thinking...";
+
+      const stored = localStorage.getItem("chat_session_id");
+      const session_id = stored ? parseInt(stored, 10) : null;
+
+      try {
+        const payload = { message: text, session_id: session_id };
+        const reply = await apiPost("/api/chat", payload);
+        localStorage.setItem("chat_session_id", String(reply.session_id));
+        appendMessage("assistant", reply.assistant_message);
+      } catch (err) {
+        alert("Chat failed: " + err.message);
+      } finally {
+        chatStatus.textContent = "";
+      }
+    });
+
+    // Boot
+    (async function init() {
+      await loadSeries();
+      await loadRecent();
+      await loadChatHistory();
+    })();
+  </script>
+{% endblock %}
+

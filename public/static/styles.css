@@ -1,0 +1,134 @@
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  margin: 0;
+  background: #0b1220;
+  color: #e8eefc;
+}
+
+.container {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  background: #111c33;
+  border-bottom: 1px solid #223154;
+}
+
+header a {
+  color: #a9c6ff;
+  text-decoration: none;
+  margin-right: 12px;
+}
+
+header a:hover {
+  text-decoration: underline;
+}
+
+button {
+  cursor: pointer;
+}
+
+.card {
+  background: #0f1a31;
+  border: 1px solid #223154;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 10px;
+  background: #0b1220;
+  border: 1px solid #223154;
+  border-radius: 8px;
+  color: #e8eefc;
+}
+
+label {
+  font-weight: 600;
+  font-size: 14px;
+  display: block;
+  margin-bottom: 6px;
+  margin-top: 10px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .row { grid-template-columns: 1fr; }
+}
+
+.muted {
+  color: #aab6d6;
+  font-size: 13px;
+}
+
+.danger {
+  background: #3b0f1a;
+  border-color: #6b1c34;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  white-space: pre-wrap;
+}
+
+.success {
+  background: #143526;
+  border-color: #1f5a3a;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+
+.chat-box {
+  height: 320px;
+  overflow: auto;
+  padding: 12px;
+  background: #0b1220;
+  border: 1px solid #223154;
+  border-radius: 10px;
+}
+
+.msg {
+  margin: 10px 0;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #223154;
+}
+
+.msg.user {
+  background: #11244a;
+  border-color: #2b4a88;
+}
+
+.msg.assistant {
+  background: #0f1a31;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+}
+
+.btn {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #223154;
+  background: #111c33;
+  color: #e8eefc;
+  font-weight: 600;
+}
+
+.btn:hover { background: #152446; }
+

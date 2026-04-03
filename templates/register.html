@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="card">
+    <h2>Create account</h2>
+    <p class="muted">This app is for learning and journaling, not clinical diagnosis.</p>
+
+    <form id="registerForm">
+      <label>Name (optional)</label>
+      <input name="name" type="text" maxlength="100" />
+
+      <label>Email</label>
+      <input name="email" type="email" required />
+
+      <label>Password</label>
+      <input name="password" type="password" required minlength="6" />
+
+      <div style="margin-top:14px">
+        <button class="btn" type="submit">Create</button>
+      </div>
+    </form>
+
+    <div id="registerError" class="danger" style="display:none"></div>
+    <p class="muted" style="margin-top:12px">
+      Already have an account?
+      <a href="/login" style="color:#a9c6ff">Login</a>
+    </p>
+  </div>
+
+  <script>
+    const form = document.getElementById("registerForm");
+    const err = document.getElementById("registerError");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err.style.display = "none";
+
+      const data = {
+        name: form.name.value,
+        email: form.email.value,
+        password: form.password.value,
+      };
+
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(data),
+      });
+
+      if (!res.ok) {
+        const msg = await res.text();
+        err.textContent = "Registration failed: " + msg;
+        err.style.display = "block";
+        return;
+      }
+
+      window.location.href = "/dashboard";
+    });
+  </script>
+{% endblock %}
+
